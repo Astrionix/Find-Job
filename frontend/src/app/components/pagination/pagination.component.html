@@ -1,0 +1,61 @@
+<div class="pagination-bar" *ngIf="totalItems > 0">
+  <div class="pagination-info">
+    Showing <strong>{{ startItem }}–{{ endItem }}</strong> of <strong>{{ totalItems }}</strong>
+  </div>
+
+  <div class="pagination-controls">
+    <label class="size-label">
+      Rows:
+      <select class="select size-select" [ngModel]="pageSize" (ngModelChange)="onPageSizeChanged($event)">
+        <option *ngFor="let opt of pageSizeOptions" [ngValue]="opt">{{ opt }}</option>
+        <option *ngIf="showAllOption" [ngValue]="0">All</option>
+      </select>
+    </label>
+
+    <div class="page-buttons" *ngIf="totalPages > 1">
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        (click)="goToPage(1)"
+        [disabled]="safePage <= 1"
+        title="First page">
+        «
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        (click)="goToPage(safePage - 1)"
+        [disabled]="safePage <= 1">
+        Prev
+      </button>
+
+      <ng-container *ngFor="let item of visiblePages">
+        <span *ngIf="item === '...'" class="page-ellipsis">…</span>
+        <button
+          *ngIf="item !== '...'"
+          type="button"
+          class="btn btn-sm"
+          [ngClass]="item === safePage ? 'btn-primary' : 'btn-outline'"
+          (click)="goToPage(item)">
+          {{ item }}
+        </button>
+      </ng-container>
+
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        (click)="goToPage(safePage + 1)"
+        [disabled]="safePage >= totalPages">
+        Next
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        (click)="goToPage(totalPages)"
+        [disabled]="safePage >= totalPages"
+        title="Last page">
+        »
+      </button>
+    </div>
+  </div>
+</div>

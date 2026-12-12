@@ -1,0 +1,43 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: email-sending-system
+  profiles:
+    default: mysql
+  datasource:
+    url: jdbc:h2:file:./data/email_system_db;DB_CLOSE_ON_EXIT=FALSE;AUTO_RECONNECT=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    show-sql: false
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  servlet:
+    multipart:
+      max-file-size: 30MB
+      max-request-size: 30MB
+
+app:
+  auth:
+    token-secret: ${AUTH_TOKEN_SECRET:RecruiterEmailSystem-LocalHmacSecretKey-2026-ChangeInProd!}
+    token-ttl-hours: 168
+  cors:
+    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:4200,http://localhost:8080}
+  storage:
+    resume-dir: ${RESUME_DIR:./uploads}
+    default-resume-path: ${DEFAULT_RESUME_PATH:../Resume (1).pdf}
+    pdf-days-dir: ${PDF_DAYS_DIR:../email-pdf-days-wise}
+  mail:
+    default-host: smtp.gmail.com
+    default-port: 587
+    default-username: rajeshkumar76249@gmail.com
+    default-password: ${GMAIL_APP_PASSWORD:}
+    default-sender-name: Rajesh Kumar Chaudhari

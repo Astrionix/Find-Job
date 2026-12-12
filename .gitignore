@@ -1,0 +1,24 @@
+# Build outputs
+backend/target/
+frontend/dist/
+frontend/.angular/
+frontend/node_modules/
+
+# Local databases & runtime files
+backend/data/
+*.mv.db
+*.trace.db
+uploads/
+*.log
+
+# Environment & secrets
+.env
+*.pem
+*.ppk
+
+# IDE & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

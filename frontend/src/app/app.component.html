@@ -1,0 +1,136 @@
+<app-login *ngIf="!auth.isLoggedIn; else mainApp" (loggedIn)="onLoggedIn()"></app-login>
+
+<ng-template #mainApp>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">JC</div>
+      <div>
+        <h1>Recruiter Email Sending System</h1>
+        <p class="subtitle">Java &amp; Spring Boot Backend · Angular Frontend · Multi-User SMTP &amp; Scheduled Outreach</p>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="stats-strip">
+        <div class="stat-pill">
+          <span class="stat-label">Total</span>
+          <span class="stat-value">{{ stats.totalContacts }}</span>
+        </div>
+        <div class="stat-pill pending">
+          <span class="stat-label">Pending</span>
+          <span class="stat-value">{{ stats.pendingContacts }}</span>
+        </div>
+        <div class="stat-pill sent">
+          <span class="stat-label">Sent</span>
+          <span class="stat-value">{{ stats.sentContacts }}</span>
+        </div>
+        <div class="stat-pill failed">
+          <span class="stat-label">Failed</span>
+          <span class="stat-value">{{ stats.failedContacts }}</span>
+        </div>
+      </div>
+
+      <div class="user-bar" *ngIf="auth.currentUser as user">
+        <div class="user-meta">
+          <strong>{{ user.username }}</strong>
+          <span class="badge" [ngClass]="user.role === 'ADMIN' ? 'badge-simulated' : 'badge-pending'">
+            {{ user.role }}
+          </span>
+        </div>
+        <button class="btn btn-outline btn-sm" (click)="logout()">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="progress-banner card" *ngIf="progress?.running">
+    <div class="progress-top">
+      <div>
+        <strong>{{ progress?.dryRun ? 'Simulated Batch' : 'Live Batch' }} Running</strong>
+        <span class="muted"> — {{ progress?.lastMessage }}</span>
+      </div>
+      <div class="progress-right">
+        <span>{{ progress?.processed }} / {{ progress?.total }} ({{ progressPercent }}%)</span>
+        <button class="btn btn-danger btn-sm" (click)="cancelBatch()">Stop Batch</button>
+      </div>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" [style.width.%]="progressPercent"></div>
+    </div>
+  </div>
+
+  <div class="toast" *ngIf="toast" [class.toast-ok]="toast.success" [class.toast-err]="!toast.success">
+    <span>{{ toast.message }}</span>
+    <button class="toast-close" (click)="toast = null">×</button>
+  </div>
+
+  <nav class="tabs-bar">
+    <button class="tab-btn" [class.active]="activeTab === 'recruiters'" (click)="switchTab('recruiters')">
+      Recruiters &amp; Bulk Send ({{ stats.totalContacts }})
+    </button>
+    <button class="tab-btn" [class.active]="activeTab === 'composer'" (click)="switchTab('composer')">
+      Email Template &amp; Resume
+    </button>
+    <button class="tab-btn" [class.active]="activeTab === 'schedules'" (click)="switchTab('schedules')">
+      Mail Schedules
+    </button>
+    <button class="tab-btn" [class.active]="activeTab === 'logs'" (click)="switchTab('logs')">
+      Send History ({{ stats.totalLogs }})
+    </button>
+    <button class="tab-btn" [class.active]="activeTab === 'settings'" (click)="switchTab('settings')">
+      SMTP Settings
+      <span class="mode-dot" [class.live]="!dryRunMode" [title]="dryRunMode ? 'Dry-Run Mode' : 'Live Mode'"></span>
+    </button>
+    <button
+      *ngIf="auth.isAdmin"
+      class="tab-btn"
+      [class.active]="activeTab === 'admin'"
+      (click)="switchTab('admin')">
+      User Management (Admin)
+    </button>
+  </nav>
+
+  <main class="content">
+    <app-recruiters-tab
+      *ngIf="activeTab === 'recruiters'"
+      [progress]="progress"
+      [dryRunMode]="dryRunMode"
+      (notify)="showToast($event)"
+      (dataChanged)="refreshStats()"
+      (batchStarted)="onBatchStarted()">
+    </app-recruiters-tab>
+
+    <app-composer-tab
+      *ngIf="activeTab === 'composer'"
+      [dryRunMode]="dryRunMode"
+      (notify)="showToast($event)"
+      (openSettings)="switchTab('settings')">
+    </app-composer-tab>
+
+    <app-schedules-tab
+      *ngIf="activeTab === 'schedules'"
+      [dryRunMode]="dryRunMode"
+      (notify)="showToast($event)"
+      (dataChanged)="refreshStats()"
+      (batchStarted)="onBatchStarted()">
+    </app-schedules-tab>
+
+    <app-logs-tab
+      *ngIf="activeTab === 'logs'"
+      (notify)="showToast($event)"
+      (dataChanged)="refreshStats()">
+    </app-logs-tab>
+
+    <app-settings-tab
+      *ngIf="activeTab === 'settings'"
+      (notify)="showToast($event)"
+      (settingsUpdated)="onSettingsUpdated($event)">
+    </app-settings-tab>
+
+    <app-admin-users-tab
+      *ngIf="activeTab === 'admin' && auth.isAdmin"
+      (notify)="showToast($event)">
+    </app-admin-users-tab>
+  </main>
+</div>
+</ng-template>

@@ -1,0 +1,143 @@
+<div class="admin-grid">
+  <!-- Left: Create / Edit User -->
+  <div class="card">
+    <div class="card-header">
+      <h3>{{ editingUserId ? 'Edit User Account' : 'Create New User' }}</h3>
+      <button class="btn btn-outline btn-sm" *ngIf="editingUserId" (click)="resetForm()">New User</button>
+    </div>
+    <p class="hint">
+      Each user gets their own SMTP table, template, contacts, and mail schedules. Current company domain is automatically blocked from both batch and test mails.
+    </p>
+
+    <div class="form-stack">
+      <div>
+        <label class="field-label">Username</label>
+        <input class="input" [(ngModel)]="username" placeholder="e.g. rohit@gmail.com or rohit" />
+      </div>
+
+      <div>
+        <label class="field-label">Full Name</label>
+        <input class="input" [(ngModel)]="fullName" placeholder="Rohit Sharma" />
+      </div>
+
+      <div>
+        <label class="field-label">
+          {{ editingUserId ? 'New Password (leave blank to keep current)' : 'Password (min 6 chars)' }}
+        </label>
+        <input type="password" class="input" [(ngModel)]="password" placeholder="••••••••" />
+      </div>
+
+      <div class="two-col">
+        <div>
+          <label class="field-label">Role</label>
+          <select class="select" [(ngModel)]="role">
+            <option value="USER">USER</option>
+            <option value="ADMIN">ADMIN</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Account Status</label>
+          <select class="select" [(ngModel)]="status">
+            <option value="ACTIVE">ACTIVE</option>
+            <option value="SUSPENDED">SUSPENDED</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="field-label">Current Company (Never Send / Test)</label>
+        <input class="input" [(ngModel)]="currentCompany" placeholder="e.g. Novel Patterns" />
+      </div>
+
+      <div>
+        <label class="field-label">Current Company Domain(s) (Never Send / Test)</label>
+        <input class="input" [(ngModel)]="currentCompanyDomain" placeholder="e.g. novelpatterns.com, acmecorp.com" />
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" (click)="saveUser()" [disabled]="saving">
+          {{ saving ? 'Saving...' : (editingUserId ? 'Update User' : 'Create User') }}
+        </button>
+        <button class="btn btn-outline" *ngIf="editingUserId" (click)="resetForm()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Users List -->
+  <div class="card">
+    <div class="card-header">
+      <h3>Users Directory ({{ users.length }})</h3>
+      <div class="toolbar-right">
+        <input
+          class="input user-search"
+          [(ngModel)]="searchQuery"
+          (ngModelChange)="currentPage = 1"
+          placeholder="Search username, name, company..." />
+        <button class="btn btn-outline btn-sm" (click)="loadUsers()">Refresh</button>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Current Company (Blocked)</th>
+            <th>SMTP Account</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="loading">
+            <td colspan="6" class="empty-cell">Loading users...</td>
+          </tr>
+          <tr *ngIf="!loading && filteredUsers.length === 0">
+            <td colspan="6" class="empty-cell">No matching users found.</td>
+          </tr>
+          <tr *ngFor="let u of pagedUsers" [class.row-suspended]="u.status === 'SUSPENDED'">
+            <td>
+              <strong>{{ u.username }}</strong>
+              <div class="sub-text">{{ u.fullName || '—' }}</div>
+            </td>
+            <td><span class="badge" [ngClass]="u.role === 'ADMIN' ? 'badge-simulated' : 'badge-pending'">{{ u.role }}</span></td>
+            <td><span class="badge" [ngClass]="u.status === 'ACTIVE' ? 'badge-sent' : 'badge-failed'">{{ u.status }}</span></td>
+            <td>
+              <div>{{ u.currentCompany || '—' }}</div>
+              <div class="sub-text" *ngIf="u.currentCompanyDomain">{{ u.currentCompanyDomain }}</div>
+            </td>
+            <td>
+              <span *ngIf="u.smtpUsername; else noSmtp">{{ u.smtpUsername }}</span>
+              <ng-template #noSmtp><span class="sub-text">Not set</span></ng-template>
+            </td>
+            <td class="actions-cell">
+              <button class="btn btn-outline btn-sm" (click)="startEdit(u)">Edit</button>
+              <button
+                class="btn btn-outline btn-sm"
+                (click)="toggleSuspend(u)"
+                [disabled]="isSelf(u)"
+                [title]="isSelf(u) ? 'Cannot suspend your own active admin session' : ''">
+                {{ u.status === 'ACTIVE' ? 'Suspend' : 'Activate' }}
+              </button>
+              <button
+                class="btn btn-danger btn-sm"
+                (click)="deleteUser(u)"
+                [disabled]="isSelf(u)">
+                Delete
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination
+      [totalItems]="filteredUsers.length"
+      [currentPage]="currentPage"
+      [pageSize]="pageSize"
+      (pageChange)="currentPage = $event"
+      (pageSizeChange)="pageSize = $event">
+    </app-pagination>
+  </div>
+</div>

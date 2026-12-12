@@ -1,0 +1,43 @@
+<div class="login-shell">
+  <div class="login-card card">
+    <div class="login-brand">
+      <div class="brand-badge">JC</div>
+      <div>
+        <h2>Recruiter Email Sending System</h2>
+        <p class="hint">Sign in to manage your SMTP account, contacts, and scheduled emails</p>
+      </div>
+    </div>
+
+    <div class="login-error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
+    <form (ngSubmit)="submit()" class="login-form">
+      <div class="form-row">
+        <label class="field-label">Username</label>
+        <input
+          type="text"
+          class="input"
+          name="username"
+          [(ngModel)]="username"
+          placeholder="Enter your username (e.g. admin@demo#)"
+          autocomplete="username"
+          required />
+      </div>
+
+      <div class="form-row">
+        <label class="field-label">Password</label>
+        <input
+          type="password"
+          class="input"
+          name="password"
+          [(ngModel)]="password"
+          placeholder="Enter your password"
+          autocomplete="current-password"
+          required />
+      </div>
+
+      <button type="submit" class="btn btn-primary login-btn" [disabled]="loading">
+        {{ loading ? 'Signing in...' : 'Sign In' }}
+      </button>
+    </form>
+  </div>
+</div>

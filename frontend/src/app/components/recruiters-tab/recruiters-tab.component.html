@@ -1,0 +1,360 @@
+<div class="grid-layout">
+  <!-- Left Column: Daily PDF Importer, Bulk Importer & Batch Dispatch -->
+  <div class="side-stack">
+    <div class="card">
+      <div class="card-header">
+        <h3>Import Daily Jobs PDF</h3>
+        <button class="btn btn-outline btn-sm" (click)="loadPdfFolderFiles()" [disabled]="pdfImporting">
+          Refresh
+        </button>
+      </div>
+      <p class="hint">
+        Extracts matching Java Backend &amp; Delhi NCR Fullstack emails (blocks <code>novelpatterns.com</code>) and saves PDFs to <code>email-pdf-days-wise/</code>.
+      </p>
+
+      <div class="pdf-categories">
+        <label class="cat-check" *ngFor="let cat of pdfCategories">
+          <input type="checkbox" [(ngModel)]="cat.checked" />
+          <span>{{ cat.label }}</span>
+        </label>
+      </div>
+
+      <div class="pdf-upload-row">
+        <label class="btn btn-primary btn-sm file-label">
+          {{ pdfImporting ? 'Extracting PDF...' : 'Upload Daily PDF' }}
+          <input type="file" accept=".pdf" (change)="onDailyPdfSelected($event)" [disabled]="pdfImporting" hidden />
+        </label>
+      </div>
+
+      <div class="folder-import-row" *ngIf="pdfFolderFiles.length > 0">
+        <select class="select" [(ngModel)]="selectedFolderPdf">
+          <option *ngFor="let f of pdfFolderFiles" [value]="f">{{ f }}</option>
+        </select>
+        <button class="btn btn-outline btn-sm" (click)="onImportFolderPdf()" [disabled]="pdfImporting || !selectedFolderPdf">
+          Import
+        </button>
+      </div>
+
+      <div class="pdf-summary" *ngIf="lastPdfSummary">
+        <strong>{{ lastPdfSummary.fileName }}</strong>:
+        {{ lastPdfSummary.totalDetected }} detected, {{ lastPdfSummary.newlyAdded }} added,
+        {{ lastPdfSummary.duplicatesSkipped }} duplicates, {{ lastPdfSummary.blockedSkipped }} blocked.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3>Bulk Import Recruiter Emails</h3>
+        <button class="btn btn-outline btn-sm" (click)="onLoadSampleSheet()" [disabled]="importing">
+          Load Uploaded Sheet
+        </button>
+      </div>
+      <p class="hint">
+        Paste comma, space, or newline-separated emails. Names and companies are auto-detected and duplicates are skipped.
+      </p>
+      <textarea
+        class="textarea"
+        rows="6"
+        [(ngModel)]="rawBulkText"
+        placeholder="Iti.Mittal@q1tech.com, avrajesh@hgtechinc.net, hr@creativesolutiontech.in ...">
+      </textarea>
+      <div class="import-actions">
+        <label class="btn btn-outline btn-sm file-label">
+          Import .txt / .csv
+          <input type="file" accept=".txt,.csv" (change)="onFileUpload($event)" hidden />
+        </label>
+        <button class="btn btn-primary" (click)="onBulkImport()" [disabled]="importing || !rawBulkText.trim()">
+          {{ importing ? 'Importing...' : 'Extract & Add Emails' }}
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3>Send Campaign</h3>
+        <span class="badge" [ngClass]="dryRunMode ? 'badge-simulated' : 'badge-sent'">
+          {{ dryRunMode ? 'Dry-Run Mode' : 'Live SMTP' }}
+        </span>
+      </div>
+      <p class="hint" *ngIf="dryRunMode">
+        Dry-Run is active (configure & toggle off in <strong>Settings</strong> when ready to send real emails).
+      </p>
+
+      <div class="form-row">
+        <label>Max emails per batch (Pending)</label>
+        <input type="number" class="input" [(ngModel)]="batchLimit" min="1" max="500" placeholder="50" />
+      </div>
+
+      <div class="form-row">
+        <label>Delay between emails (seconds)</label>
+        <input type="number" class="input" [(ngModel)]="delaySeconds" min="1" max="60" />
+      </div>
+
+      <div class="send-buttons">
+        <button
+          class="btn btn-success"
+          (click)="sendFilteredPending()"
+          [disabled]="progress?.running || loadingSendPreview || filteredPendingIds.length === 0">
+          Send {{ filterLocation || 'Filtered' }} Pending ({{ filteredPendingIds.length }})
+        </button>
+        <button
+          class="btn btn-outline"
+          (click)="sendAllPending()"
+          [disabled]="progress?.running || loadingSendPreview">
+          {{ loadingSendPreview ? 'Loading Pending List...' : 'Send All Pending (up to ' + (batchLimit || 'All') + ')' }}
+        </button>
+        <button
+          class="btn btn-primary"
+          (click)="sendSelected()"
+          [disabled]="progress?.running || loadingSendPreview || selectedIds.size === 0">
+          Send Selected ({{ selectedIds.size }})
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Contacts Table -->
+  <div class="card table-card">
+    <div class="table-toolbar">
+      <div class="filters">
+        <input
+          type="text"
+          class="input search-input"
+          [(ngModel)]="searchQuery"
+          (keyup.enter)="loadRecruiters(true)"
+          placeholder="Search email, name, company, location..." />
+        <select class="select status-select" [(ngModel)]="filterLocation" (change)="loadRecruiters(true)">
+          <option value="">All Locations</option>
+          <option value="Pan India">Pan India</option>
+          <option value="Delhi NCR">Delhi NCR</option>
+          <option value="Others">Others</option>
+          <option value="Remote WFH">Remote WFH</option>
+          <option value="Sample Sheet">Sample Sheet</option>
+          <option value="Manual">Manual</option>
+        </select>
+        <select class="select status-select" [(ngModel)]="filterStatus" (change)="loadRecruiters(true)">
+          <option value="">All Statuses</option>
+          <option value="PENDING">Pending</option>
+          <option value="SENT">Sent</option>
+          <option value="FAILED">Failed</option>
+          <option value="SKIPPED">Skipped</option>
+        </select>
+        <input
+          type="date"
+          class="input date-filter-input"
+          [(ngModel)]="filterDate"
+          (change)="loadRecruiters(true)"
+          title="Filter by Datewise Import date" />
+        <button class="btn btn-outline btn-sm" *ngIf="filterDate" (click)="filterDate = ''; loadRecruiters(true)">
+          Clear Date
+        </button>
+        <button class="btn btn-outline btn-sm" (click)="loadRecruiters(true)">Filter</button>
+      </div>
+
+      <div class="bulk-tools">
+        <button class="btn btn-outline btn-sm" (click)="refreshCompanies()" title="Clean company names (strip .com/.in/.net) & apply blocklist">
+          Clean Companies
+        </button>
+        <button class="btn btn-outline btn-sm" (click)="resetFailedToPending()">Retry Failed</button>
+        <button class="btn btn-outline btn-sm" (click)="resetSentToPending()">Reset Sent</button>
+        <button
+          class="btn btn-danger btn-sm"
+          (click)="deleteSelected()"
+          [disabled]="selectedIds.size === 0">
+          Delete ({{ selectedIds.size }})
+        </button>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="col-check">
+              <input
+                type="checkbox"
+                [checked]="allVisibleSelected"
+                (change)="toggleSelectAllVisible($any($event.target).checked)" />
+            </th>
+            <th>Email</th>
+            <th>Greeting Name</th>
+            <th>Company</th>
+            <th>Location</th>
+            <th>Role Type</th>
+            <th>Datewise Import</th>
+            <th>Status</th>
+            <th class="col-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="loading">
+            <td colspan="9" class="empty-cell">Loading contacts...</td>
+          </tr>
+          <tr *ngIf="!loading && recruiters.length === 0">
+            <td colspan="9" class="empty-cell">No recruiter contacts found. Import emails on the left.</td>
+          </tr>
+          <tr *ngFor="let r of pagedRecruiters">
+            <td>
+              <input
+                type="checkbox"
+                [checked]="selectedIds.has(r.id)"
+                (change)="toggleSelection(r.id)" />
+            </td>
+
+            <ng-container *ngIf="editingId !== r.id; else editRow">
+              <td class="email-cell" [title]="r.errorMessage || r.email">
+                {{ r.email }}
+                <div class="err-sub" *ngIf="r.errorMessage">{{ r.errorMessage }}</div>
+              </td>
+              <td>{{ r.firstName }}</td>
+              <td>{{ r.companyName || '—' }}</td>
+              <td><span class="loc-tag" *ngIf="r.location; else noLoc">{{ r.location }}</span><ng-template #noLoc>—</ng-template></td>
+              <td class="role-cell">{{ r.jobCategory || '—' }}</td>
+              <td class="date-cell">{{ r.datewiseimport || '—' }}</td>
+              <td><span [class]="badgeClass(r.status)">{{ r.status }}</span></td>
+              <td class="actions-cell">
+                <button class="btn btn-outline btn-sm" (click)="startEdit(r)">Edit</button>
+                <button class="btn btn-outline btn-sm" (click)="deleteOne(r)">Del</button>
+              </td>
+            </ng-container>
+
+            <ng-template #editRow>
+              <td><input class="input" [(ngModel)]="editEmail" /></td>
+              <td><input class="input" [(ngModel)]="editFirstName" /></td>
+              <td><input class="input" [(ngModel)]="editCompanyName" placeholder="(Optional)" /></td>
+              <td><input class="input" [(ngModel)]="editLocation" placeholder="Pan India / Delhi NCR" /></td>
+              <td><input class="input" [(ngModel)]="editJobCategory" placeholder="Java Backend / Fullstack" /></td>
+              <td><input type="date" class="input" [(ngModel)]="editDatewiseimport" /></td>
+              <td><span [class]="badgeClass(r.status)">{{ r.status }}</span></td>
+              <td class="actions-cell">
+                <button class="btn btn-success btn-sm" (click)="saveEdit(r)">Save</button>
+                <button class="btn btn-outline btn-sm" (click)="cancelEdit()">Cancel</button>
+              </td>
+            </ng-template>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination
+      [totalItems]="recruiters.length"
+      [currentPage]="currentPage"
+      [pageSize]="pageSize"
+      (pageChange)="currentPage = $event"
+      (pageSizeChange)="pageSize = $event">
+    </app-pagination>
+  </div>
+</div>
+
+<!-- Review & Search Popup Before Sending Emails -->
+<div class="modal-backdrop" *ngIf="sendConfirmOpen" (click)="closeSendConfirmPopup()">
+  <div class="modal-card" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h3>Review Emails Before Sending — {{ sendConfirmTitle }}</h3>
+        <div class="modal-subtitle">
+          <strong>{{ activePopupSendIds.length }}</strong> of {{ popupRecipients.length }} email(s) selected to send
+          · Delay: {{ delaySeconds }}s
+          <span *ngIf="blockedPopupCount > 0" class="blocked-note">
+            · {{ blockedPopupCount }} blocked (<code>novelpatterns.com</code>) auto-excluded
+          </span>
+        </div>
+      </div>
+      <div class="modal-header-right">
+        <span class="badge" [ngClass]="dryRunMode ? 'badge-simulated' : 'badge-sent'">
+          {{ dryRunMode ? 'Dry-Run Mode' : 'Live SMTP' }}
+        </span>
+        <button class="btn btn-outline btn-sm" (click)="closeSendConfirmPopup()" title="Close">✕</button>
+      </div>
+    </div>
+
+    <div class="modal-search-bar">
+      <input
+        type="text"
+        class="input"
+        [(ngModel)]="popupSearchQuery"
+        (ngModelChange)="onPopupSearchChange()"
+        placeholder="Search in this selected mail list (email, name, company, location)..." />
+      <button class="btn btn-outline btn-sm" *ngIf="popupSearchQuery" (click)="popupSearchQuery = ''; onPopupSearchChange()">
+        Clear
+      </button>
+      <span class="modal-match-count">
+        Showing {{ filteredPopupRecipients.length }} / {{ popupRecipients.length }}
+      </span>
+    </div>
+
+    <div class="modal-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="col-check">
+              <input
+                type="checkbox"
+                [checked]="allFilteredPopupChecked"
+                (change)="toggleSelectAllFilteredPopup($any($event.target).checked)"
+                title="Select / unselect all visible emails" />
+            </th>
+            <th class="col-num">#</th>
+            <th>Email</th>
+            <th>Greeting Name</th>
+            <th>Company</th>
+            <th>Location</th>
+            <th>Datewise Import</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="filteredPopupRecipients.length === 0">
+            <td colspan="8" class="empty-cell">
+              No emails in this selected list match "{{ popupSearchQuery }}".
+            </td>
+          </tr>
+          <tr
+            *ngFor="let r of pagedPopupRecipients; let i = index"
+            [class.row-blocked]="isNovelPatternsEmail(r.email)"
+            [class.row-unchecked]="!popupCheckedIds.has(r.id) && !isNovelPatternsEmail(r.email)">
+            <td>
+              <input
+                type="checkbox"
+                [checked]="popupCheckedIds.has(r.id) && !isNovelPatternsEmail(r.email)"
+                [disabled]="isNovelPatternsEmail(r.email)"
+                (change)="togglePopupRecipient(r)" />
+            </td>
+            <td class="col-num">{{ popupRowOffset + i + 1 }}</td>
+            <td class="email-cell">
+              {{ r.email }}
+              <span *ngIf="isNovelPatternsEmail(r.email)" class="badge badge-failed blocked-pill">BLOCKED</span>
+            </td>
+            <td>{{ r.firstName || 'Hiring Team' }}</td>
+            <td>{{ r.companyName || '—' }}</td>
+            <td><span class="loc-tag" *ngIf="r.location; else modalNoLoc">{{ r.location }}</span><ng-template #modalNoLoc>—</ng-template></td>
+            <td class="date-cell">{{ r.datewiseimport || '—' }}</td>
+            <td><span [class]="badgeClass(r.status)">{{ r.status }}</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="modal-pagination-wrap">
+      <app-pagination
+        [totalItems]="filteredPopupRecipients.length"
+        [currentPage]="popupPage"
+        [pageSize]="popupPageSize"
+        [pageSizeOptions]="[25, 50, 100]"
+        (pageChange)="popupPage = $event"
+        (pageSizeChange)="popupPageSize = $event">
+      </app-pagination>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-outline" (click)="closeSendConfirmPopup()">Cancel</button>
+      <button
+        class="btn"
+        [ngClass]="dryRunMode ? 'btn-primary' : 'btn-success'"
+        (click)="confirmAndSendBatch()"
+        [disabled]="activePopupSendIds.length === 0 || progress?.running">
+        {{ dryRunMode ? 'Confirm & Simulate' : 'Confirm & Send' }} ({{ activePopupSendIds.length }})
+      </button>
+    </div>
+  </div>
+</div>
